@@ -429,7 +429,7 @@ else:
         custom_ppt = st.file_uploader("Upload Template PowerPoint (.pptx)", type=["pptx"])
 
     # --- SECTION 2: DAFTAR PROMO & PERIODE ---
-    st.markdown('<div class="section-banner">2. DAFTAR PROMO / FLYER & PERIODE</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-banner">2. DAFTAR PROMO & PERIODE</div>', unsafe_allow_html=True)
     st.caption("Pilih jenis promo beserta rentang tanggal masing-masing.")
 
     promo_configs = []
@@ -438,7 +438,7 @@ else:
         with st.container(border=True):
             header_col1, header_col2 = st.columns([8, 1])
             with header_col1:
-                st.markdown(f"**Promo / Flyer #{idx + 1}**")
+                st.markdown(f"**Promo #{idx + 1}**")
             with header_col2:
                 if len(st.session_state.promo_items) > 1:
                     st.button(
@@ -499,7 +499,7 @@ else:
                 "selected_themes": selected_themes
             })
 
-    st.button("➕ Tambah Jenis Promo / Flyer Lainnya", on_click=add_promo_item)
+    st.button("➕ Tambah Jenis Promo Lainnya", on_click=add_promo_item)
     st.write("")
 
     # --- TOMBOL GENERATE UTAMA ---
