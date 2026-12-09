@@ -385,7 +385,7 @@ if st.session_state.selected_entity is None:
         <div class="entity-card">
             <div class="entity-badge">LOTTE MART INDONESIA</div>
             <p class="entity-title">Result Promo LMI</p>
-            <p class="entity-desc">Generate laporan tabel promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS & New Member</p>
+            <p class="entity-desc">Generate result promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS & New Member</p>
         </div>
         """, unsafe_allow_html=True)
         st.button("Buat Result Promo LMI →", key="btn_lmi", type="primary", use_container_width=True, on_click=select_entity, args=("LMI",))
@@ -395,7 +395,7 @@ if st.session_state.selected_entity is None:
         <div class="entity-card">
             <div class="entity-badge">LOTTE SHOPPING INDONESIA</div>
             <p class="entity-title">Result Promo LSI</p>
-            <p class="entity-desc">Generate laporan tabel promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS & New Member</p>
+            <p class="entity-desc">Generate result promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS & New Member</p>
         </div>
         """, unsafe_allow_html=True)
         st.button("Buat Result Promo LSI →", key="btn_lsi", type="primary", use_container_width=True, on_click=select_entity, args=("LSI",))
