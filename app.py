@@ -375,7 +375,7 @@ def get_store_rows(table):
 # HALAMAN 1: PILIH ENTITAS (LMI / LSI)
 # ==========================================
 if st.session_state.selected_entity is None:
-    st.markdown('<div class="main-title">Result Promo Generator System</div>', unsafe_allow_html=True)
+    st.markdown('<div class="main-title">Result Promo Generator</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-title">Pilih Jenis Laporan Promo yang Akan Dibuat</div>', unsafe_allow_html=True)
 
     col_lmi, col_lsi = st.columns(2, gap="large")
