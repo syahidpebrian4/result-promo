@@ -18,7 +18,6 @@ st.set_page_config(
 
 BASE_DIR = os.path.join(os.path.expanduser("~"), "Documents", "result_promo")
 
-# Mendukung path langsung di root repository (GitHub/Cloud) maupun folder lokal Documents\result_promo
 TEMPLATE_PATHS = {
     "LMI": [
         "template_promo_lmi.pptx",
@@ -41,8 +40,8 @@ PROMO_PREFIX = {
     "New Member": "MKT_001 NEW MEMBER"
 }
 
-# Jenis promo yang menggunakan template Slide 5 (2 kupon atas-bawah per slide)
-TWO_SLOT_PROMOS = {"GWP", "Crazy Deals", "MS", "New Member"}
+# Jenis promo yang menggunakan template Slide 5 (LMI: 2 kupon atas-bawah, LSI: 1 kupon full)
+SINGLE_TABLE_PROMOS = {"GWP", "Crazy Deals", "MS", "New Member"}
 
 # Jumlah slot kupon pada template Slide 3
 MULTI_SLOT_COUNT = 5
@@ -375,7 +374,7 @@ def get_store_rows(table):
 # HALAMAN 1: PILIH ENTITAS (LMI / LSI)
 # ==========================================
 if st.session_state.selected_entity is None:
-    st.markdown('<div class="main-title">Result Promo Generator</div>', unsafe_allow_html=True)
+    st.markdown('<div class="main-title">Result Promo Generator System</div>', unsafe_allow_html=True)
     st.markdown('<div class="sub-title">Pilih Jenis Laporan Promo yang Akan Dibuat</div>', unsafe_allow_html=True)
 
     col_lmi, col_lsi = st.columns(2, gap="large")
@@ -385,7 +384,7 @@ if st.session_state.selected_entity is None:
         <div class="entity-card">
             <div class="entity-badge">LOTTE MART INDONESIA</div>
             <p class="entity-title">Result Promo LMI</p>
-            <p class="entity-desc">Generate result promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS & New Member</p>
+            <p class="entity-desc">Generate laporan tabel promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS & New Member</p>
         </div>
         """, unsafe_allow_html=True)
         st.button("Buat Result Promo LMI →", key="btn_lmi", type="primary", use_container_width=True, on_click=select_entity, args=("LMI",))
@@ -395,7 +394,7 @@ if st.session_state.selected_entity is None:
         <div class="entity-card">
             <div class="entity-badge">LOTTE SHOPPING INDONESIA</div>
             <p class="entity-title">Result Promo LSI</p>
-            <p class="entity-desc">Generate result promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS & New Member</p>
+            <p class="entity-desc">Generate laporan tabel promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS & New Member</p>
         </div>
         """, unsafe_allow_html=True)
         st.button("Buat Result Promo LSI →", key="btn_lsi", type="primary", use_container_width=True, on_click=select_entity, args=("LSI",))
@@ -429,7 +428,7 @@ else:
         custom_ppt = st.file_uploader("Upload Template PowerPoint (.pptx)", type=["pptx"])
 
     # --- SECTION 2: DAFTAR PROMO & PERIODE ---
-    st.markdown('<div class="section-banner">2. DAFTAR PROMO & PERIODE</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-banner">2. DAFTAR PROMO / FLYER & PERIODE</div>', unsafe_allow_html=True)
     st.caption("Pilih jenis promo beserta rentang tanggal masing-masing.")
 
     promo_configs = []
@@ -438,7 +437,7 @@ else:
         with st.container(border=True):
             header_col1, header_col2 = st.columns([8, 1])
             with header_col1:
-                st.markdown(f"**Promo #{idx + 1}**")
+                st.markdown(f"**Promo / Flyer #{idx + 1}**")
             with header_col2:
                 if len(st.session_state.promo_items) > 1:
                     st.button(
@@ -499,7 +498,7 @@ else:
                 "selected_themes": selected_themes
             })
 
-    st.button("➕ Tambah Jenis Promo Lainnya", on_click=add_promo_item)
+    st.button("➕ Tambah Jenis Promo / Flyer Lainnya", on_click=add_promo_item)
     st.write("")
 
     # --- TOMBOL GENERATE UTAMA ---
@@ -526,6 +525,9 @@ else:
                 df = df_loaded.copy()
                 slide_jobs = []
                 empty_warnings = []
+
+                # LMI = 2 kupon per Slide 5 (atas-bawah), LSI = 1 kupon per Slide 5 (full)
+                slide5_slots = 1 if entity == "LSI" else 2
 
                 for idx, cfg in enumerate(promo_configs):
                     mask_date = (df["SaleDate_dt"] >= cfg["start_date"]) & (df["SaleDate_dt"] <= cfg["end_date"])
@@ -578,7 +580,7 @@ else:
                                     "agg_df": agg_df
                                 })
 
-                    elif cfg["promo_type"] in TWO_SLOT_PROMOS:
+                    elif cfg["promo_type"] in SINGLE_TABLE_PROMOS:
                         divider_text = f"PROMO {cfg['promo_type'].upper()} ({periode_str})"
 
                         slide_jobs.append({
@@ -586,10 +588,10 @@ else:
                             "divider_text": divider_text
                         })
 
-                        cpn_chunks = [unique_cpns[i:i + 2] for i in range(0, len(unique_cpns), 2)]
+                        cpn_chunks = [unique_cpns[i:i + slide5_slots] for i in range(0, len(unique_cpns), slide5_slots)]
                         for chunk in cpn_chunks:
                             slide_jobs.append({
-                                "type": "table_2",
+                                "type": "table_slide5",
                                 "promo_type_raw": cfg["promo_type"],
                                 "promo_type_label": cfg["promo_type"].upper(),
                                 "cpn_group": chunk,
@@ -626,13 +628,13 @@ else:
 
                 divider_tpl_idx = 1      # Slide 2
                 table_multi_tpl_idx = 2  # Slide 3
-                table2_tpl_idx = 4       # Slide 5
+                table_slide5_idx = 4     # Slide 5
 
-                needs_table2 = any(j["type"] == "table_2" for j in slide_jobs)
+                needs_slide5 = any(j["type"] == "table_slide5" for j in slide_jobs)
                 if initial_slide_count <= table_multi_tpl_idx:
                     st.error("Template PPT harus memiliki minimal 3 slide.")
                     st.stop()
-                if needs_table2 and initial_slide_count <= table2_tpl_idx:
+                if needs_slide5 and initial_slide_count <= table_slide5_idx:
                     st.error("Template PPT harus memiliki Slide 5 untuk promo GWP, Crazy Deals, MS, dan New Member.")
                     st.stop()
 
@@ -640,8 +642,8 @@ else:
                 for job in slide_jobs:
                     if job["type"] == "divider":
                         new_slide = duplicate_slide(prs, divider_tpl_idx)
-                    elif job["type"] == "table_2":
-                        new_slide = duplicate_slide(prs, table2_tpl_idx)
+                    elif job["type"] == "table_slide5":
+                        new_slide = duplicate_slide(prs, table_slide5_idx)
                     else:
                         new_slide = duplicate_slide(prs, table_multi_tpl_idx)
                     generated_slides.append((new_slide, job))
@@ -697,7 +699,7 @@ else:
                             cpn_name = cpn_group[slot_idx] if slot_idx < len(cpn_group) else None
                             populate_coupon_block(table, base_col, cpn_name, agg_df, store_rows, total_row_idx, num_rows)
 
-                    elif job["type"] == "table_2":
+                    elif job["type"] == "table_slide5":
                         raw_ptype = job["promo_type_raw"]
                         promo_label = job["promo_type_label"]
                         cpn_group = job["cpn_group"]
@@ -712,11 +714,12 @@ else:
                             key=lambda s: s.top
                         )
 
-                        if len(table_shapes) < 2:
-                            st.error(f"Slide ke-{slide_num} membutuhkan 2 tabel (atas & bawah) sesuai template Slide 5.")
+                        expected_tables = len(table_shapes)
+                        if expected_tables == 0:
+                            st.error(f"Tabel tidak ditemukan pada slide ke-{slide_num} (template Slide 5).")
                             st.stop()
 
-                        for slot_idx in range(2):
+                        for slot_idx in range(expected_tables):
                             cpn_name = cpn_group[slot_idx] if slot_idx < len(cpn_group) else None
 
                             if slot_idx < len(title_shapes):
