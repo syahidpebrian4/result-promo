@@ -37,7 +37,8 @@ PROMO_PREFIX = {
     "GWP": "MKT_097 POT GWP",
     "Crazy Deals": ("MKT_098 CRAZY DEALS", "MKT_098 POT CRAZY DEALS"),
     "MS": "MKT_009",
-    "New Member": "MKT_001 NEW MEMBER"
+    "New Member": "MKT_001 NEW MEMBER",
+    "Lainnya": None
 }
 
 # Jenis promo yang menggunakan template Slide 5 (LMI: 2 kupon atas-bawah, LSI: 1 kupon full)
@@ -217,7 +218,11 @@ def extract_product_name(cpn_name, promo_type):
 
     return " ".join(prod_words).strip().upper()
 
-def filter_by_promo(df, promo_type, prefix_code):
+def filter_by_promo(df, promo_type, prefix_code, selected_coupons=None):
+    if promo_type == "Lainnya":
+        if not selected_coupons:
+            return pd.Series(False, index=df.index)
+        return df["CpnNm"].isin(selected_coupons)
     return df["CpnNm"].str.startswith(prefix_code, na=False)
 
 @st.cache_data(show_spinner=False)
@@ -384,7 +389,7 @@ if st.session_state.selected_entity is None:
         <div class="entity-card">
             <div class="entity-badge">LOTTE MART INDONESIA</div>
             <p class="entity-title">Result Promo LMI</p>
-            <p class="entity-desc">Generate laporan tabel promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS & New Member</p>
+            <p class="entity-desc">Generate laporan tabel promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS, New Member & Lainnya</p>
         </div>
         """, unsafe_allow_html=True)
         st.button("Buat Result Promo LMI →", key="btn_lmi", type="primary", use_container_width=True, on_click=select_entity, args=("LMI",))
@@ -394,7 +399,7 @@ if st.session_state.selected_entity is None:
         <div class="entity-card">
             <div class="entity-badge">LOTTE SHOPPING INDONESIA</div>
             <p class="entity-title">Result Promo LSI</p>
-            <p class="entity-desc">Generate laporan tabel promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS & New Member</p>
+            <p class="entity-desc">Generate laporan tabel promo KJSM, DF, Flyer, Tebus Murah, GWP, Crazy Deals, MS, New Member & Lainnya</p>
         </div>
         """, unsafe_allow_html=True)
         st.button("Buat Result Promo LSI →", key="btn_lsi", type="primary", use_container_width=True, on_click=select_entity, args=("LSI",))
@@ -461,6 +466,11 @@ else:
                 e_date = st.date_input("Periode Sampai *", key=f"end_{item_id}")
 
             selected_themes = {}
+            selected_coupons = []
+            custom_label = ""
+            custom_layout = "5 Kupon per Slide (Slide 3)"
+
+            # --- OPSI KHUSUS: FLYER ---
             if p_type == "Flyer" and df_loaded is not None and s_date <= e_date:
                 mask_d = (df_loaded["SaleDate_dt"] >= s_date) & (df_loaded["SaleDate_dt"] <= e_date)
                 mask_p = df_loaded["CpnNm"].str.startswith(PROMO_PREFIX["Flyer"], na=False)
@@ -490,12 +500,51 @@ else:
                 else:
                     st.caption("ℹ️ Belum ada data kupon Flyer (`MKT_003B`) pada rentang tanggal ini.")
 
+            # --- OPSI KHUSUS: LAINNYA (PILIH KUPON MANUAL) ---
+            elif p_type == "Lainnya":
+                lc1, lc2 = st.columns(2)
+                with lc1:
+                    custom_label = st.text_input(
+                        "Nama Promo / Judul Pembatas Slide *",
+                        placeholder="Contoh: RAMADHAN, PAYDAY, dll.",
+                        key=f"custom_label_{item_id}"
+                    )
+                with lc2:
+                    layout_options = [
+                        "5 Kupon per Slide (Slide 3)",
+                        "1 Kupon per Slide (Slide 5)" if entity == "LSI" else "2 Kupon per Slide (Slide 5)"
+                    ]
+                    custom_layout = st.selectbox(
+                        "Layout Tabel Slide",
+                        layout_options,
+                        key=f"custom_layout_{item_id}"
+                    )
+
+                if df_loaded is not None and s_date <= e_date:
+                    mask_d = (df_loaded["SaleDate_dt"] >= s_date) & (df_loaded["SaleDate_dt"] <= e_date)
+                    available_cpns = sorted(df_loaded.loc[mask_d, "CpnNm"].dropna().unique().tolist())
+
+                    if available_cpns:
+                        selected_coupons = st.multiselect(
+                            f"Pilih Kupon ({len(available_cpns)} tersedia pada rentang tanggal ini) *",
+                            options=available_cpns,
+                            key=f"custom_cpns_{item_id}",
+                            placeholder="Ketik atau pilih satu atau beberapa nama kupon..."
+                        )
+                    else:
+                        st.caption("ℹ️ Tidak ada kupon yang ditemukan pada rentang tanggal tersebut.")
+                elif df_loaded is None:
+                    st.caption("ℹ️ Upload file Excel terlebih dahulu untuk menampilkan daftar kupon pada rentang tanggal ini.")
+
             promo_configs.append({
                 "promo_type": p_type,
                 "prefix_code": PROMO_PREFIX[p_type],
                 "start_date": s_date,
                 "end_date": e_date,
-                "selected_themes": selected_themes
+                "selected_themes": selected_themes,
+                "selected_coupons": selected_coupons,
+                "custom_label": custom_label.strip(),
+                "custom_layout": custom_layout
             })
 
     st.button("➕ Tambah Jenis Promo / Flyer Lainnya", on_click=add_promo_item)
@@ -519,6 +568,10 @@ else:
             if cfg["promo_type"] == "Flyer" and not cfg["selected_themes"]:
                 st.error(f"Pada Promo #{i + 1} (Flyer), centang minimal 1 tema Flyer untuk diproses.")
                 st.stop()
+            if cfg["promo_type"] == "Lainnya":
+                if not cfg["selected_coupons"]:
+                    st.error(f"Pada Promo #{i + 1} (Lainnya), pilih minimal 1 kupon untuk diproses.")
+                    st.stop()
 
         with st.spinner(f"Sedang memproses data promo {entity} dan membuat slide PPT..."):
             try:
@@ -526,17 +579,17 @@ else:
                 slide_jobs = []
                 empty_warnings = []
 
-                # LMI = 2 kupon per Slide 5 (atas-bawah), LSI = 1 kupon per Slide 5 (full)
                 slide5_slots = 1 if entity == "LSI" else 2
 
                 for idx, cfg in enumerate(promo_configs):
                     mask_date = (df["SaleDate_dt"] >= cfg["start_date"]) & (df["SaleDate_dt"] <= cfg["end_date"])
-                    mask_promo = filter_by_promo(df, cfg["promo_type"], cfg["prefix_code"])
+                    mask_promo = filter_by_promo(df, cfg["promo_type"], cfg["prefix_code"], cfg["selected_coupons"])
                     df_filtered = df[mask_date & mask_promo].copy()
 
                     if df_filtered.empty:
+                        label_warn = cfg["custom_label"] if cfg["promo_type"] == "Lainnya" and cfg["custom_label"] else cfg["promo_type"]
                         empty_warnings.append(
-                            f"Promo #{idx + 1}: **{cfg['promo_type']}** "
+                            f"Promo #{idx + 1}: **{label_warn}** "
                             f"periode {cfg['start_date'].strftime('%d %b %Y')} - {cfg['end_date'].strftime('%d %b %Y')}"
                         )
                         continue
@@ -580,6 +633,39 @@ else:
                                     "agg_df": agg_df
                                 })
 
+                    elif cfg["promo_type"] == "Lainnya":
+                        label_upper = (cfg["custom_label"] or "LAINNYA").upper()
+                        divider_text = f"PROMO {label_upper} ({periode_str})"
+                        table_title_text = f"{entity} RESULT PROMO {label_upper} ({periode_str})"
+
+                        slide_jobs.append({
+                            "type": "divider",
+                            "divider_text": divider_text
+                        })
+
+                        use_slide5 = "Slide 5" in cfg["custom_layout"]
+                        if use_slide5:
+                            cpn_chunks = [unique_cpns[i:i + slide5_slots] for i in range(0, len(unique_cpns), slide5_slots)]
+                            for chunk in cpn_chunks:
+                                slide_jobs.append({
+                                    "type": "table_slide5",
+                                    "promo_type_raw": "Lainnya",
+                                    "promo_type_label": label_upper,
+                                    "use_period_title": True,
+                                    "periode_str": periode_str,
+                                    "cpn_group": chunk,
+                                    "agg_df": agg_df
+                                })
+                        else:
+                            cpn_chunks = [unique_cpns[i:i + MULTI_SLOT_COUNT] for i in range(0, len(unique_cpns), MULTI_SLOT_COUNT)]
+                            for chunk in cpn_chunks:
+                                slide_jobs.append({
+                                    "type": "table_multi",
+                                    "title_text": table_title_text,
+                                    "cpn_group": chunk,
+                                    "agg_df": agg_df
+                                })
+
                     elif cfg["promo_type"] in SINGLE_TABLE_PROMOS:
                         divider_text = f"PROMO {cfg['promo_type'].upper()} ({periode_str})"
 
@@ -594,6 +680,8 @@ else:
                                 "type": "table_slide5",
                                 "promo_type_raw": cfg["promo_type"],
                                 "promo_type_label": cfg["promo_type"].upper(),
+                                "use_period_title": False,
+                                "periode_str": periode_str,
                                 "cpn_group": chunk,
                                 "agg_df": agg_df
                             })
@@ -635,7 +723,7 @@ else:
                     st.error("Template PPT harus memiliki minimal 3 slide.")
                     st.stop()
                 if needs_slide5 and initial_slide_count <= table_slide5_idx:
-                    st.error("Template PPT harus memiliki Slide 5 untuk promo GWP, Crazy Deals, MS, dan New Member.")
+                    st.error("Template PPT harus memiliki Slide 5 untuk layout tabel 1/2 kupon.")
                     st.stop()
 
                 generated_slides = []
@@ -702,6 +790,8 @@ else:
                     elif job["type"] == "table_slide5":
                         raw_ptype = job["promo_type_raw"]
                         promo_label = job["promo_type_label"]
+                        use_period_title = job.get("use_period_title", False)
+                        periode_str = job.get("periode_str", "")
                         cpn_group = job["cpn_group"]
                         agg_df = job["agg_df"]
 
@@ -723,7 +813,9 @@ else:
                             cpn_name = cpn_group[slot_idx] if slot_idx < len(cpn_group) else None
 
                             if slot_idx < len(title_shapes):
-                                if cpn_name is not None:
+                                if use_period_title:
+                                    slot_title = f"{entity} RESULT PROMO {promo_label} ({periode_str})"
+                                elif cpn_name is not None:
                                     prod_name = extract_product_name(cpn_name, raw_ptype)
                                     slot_title = f"{entity} RESULT PROMO {promo_label} {prod_name}".strip()
                                 else:
