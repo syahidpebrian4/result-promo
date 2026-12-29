@@ -196,7 +196,7 @@ def extract_product_name(cpn_name, promo_type):
 
     if promo_type == "GWP":
         match = re.search(r"GWP\s+FREE\s+(.*)", text, flags=re.IGNORECASE)
-        remainder = match.group(1) if match else re.sub(r"^MKT_097\s*(POT\s*)?GWP\s*", "", text, flags=re.IGNORECASE)
+        remainder = match.group(1) if match else re.sub(r"^MKT_097\s*(POT\s*)?(GWP\s*)?", "", text, flags=re.IGNORECASE)
     elif promo_type == "Crazy Deals":
         match = re.search(r"CRAZY\s+DEALS\s+(.*)", text, flags=re.IGNORECASE)
         remainder = match.group(1) if match else re.sub(r"^MKT_098\s*(POT\s*)?", "", text, flags=re.IGNORECASE)
@@ -218,11 +218,13 @@ def extract_product_name(cpn_name, promo_type):
 
     return " ".join(prod_words).strip().upper()
 
-def filter_by_promo(df, promo_type, prefix_code, selected_coupons=None):
+def filter_by_promo(df, promo_type, prefix_code, entity="LMI", selected_coupons=None):
     if promo_type == "Lainnya":
         if not selected_coupons:
             return pd.Series(False, index=df.index)
         return df["CpnNm"].isin(selected_coupons)
+    if promo_type == "GWP" and entity == "LSI":
+        return df["CpnNm"].str.startswith("MKT_097", na=False)
     return df["CpnNm"].str.startswith(prefix_code, na=False)
 
 @st.cache_data(show_spinner=False)
@@ -583,7 +585,13 @@ else:
 
                 for idx, cfg in enumerate(promo_configs):
                     mask_date = (df["SaleDate_dt"] >= cfg["start_date"]) & (df["SaleDate_dt"] <= cfg["end_date"])
-                    mask_promo = filter_by_promo(df, cfg["promo_type"], cfg["prefix_code"], cfg["selected_coupons"])
+                    mask_promo = filter_by_promo(
+                        df,
+                        cfg["promo_type"],
+                        cfg["prefix_code"],
+                        entity=entity,
+                        selected_coupons=cfg["selected_coupons"]
+                    )
                     df_filtered = df[mask_date & mask_promo].copy()
 
                     if df_filtered.empty:
